@@ -5,7 +5,7 @@
 
 **Ticket:** [NWP-201](../tickets/NWP-201.md)
 **Author:** ngys9919 (with Claude Code)
-**Status:** reviewed
+**Status:** done
 
 ## Problem
 
@@ -67,9 +67,12 @@ Beyond the ticket:
 | --- | --- | --- |
 | `src/lib/cardNumber.ts` | Add | Luhn check digit and validation, 4242 generator, masking |
 | `src/lib/cardNumber.test.ts` | Add | Luhn vectors, prefix/length, 1,000-run validity, mask |
+| `src/lib/cardDisplay.ts` | Add | Client-safe `maskCardNumber` and `MAX_SPEND_LIMIT`, so the dialog never imports the server-only generator |
+| `src/lib/http.ts` | Add | The one API error shape, `{ error, fields? }`, and safe JSON parsing |
 | `src/data/types.ts` | Change | `Card`, `CardStatus`, `CardEvent`, `MerchantCategory` |
 | `src/data/cards.ts` | Add | Allowlists, transitions, validation, issue, public shape, seed |
 | `src/data/cards.test.ts` | Add | Transitions, every validation rejection, reveal-once, idempotency |
+| `src/data/cardSeed.ts` | Add | Four seed cards (last4 only), kept apart from `cards.ts` to avoid a store import cycle |
 | `src/data/store.ts` | Change | `cards` and `cardIdempotency` on the existing store |
 | `src/app/api/cards/route.ts` | Add | `GET` list, `POST` issue |
 | `src/app/api/cards/[id]/route.ts` | Add | `GET` masked detail |
