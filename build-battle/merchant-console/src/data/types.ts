@@ -71,6 +71,47 @@ export interface Payout {
   paymentIds: string[]
 }
 
+export type CardStatus = "active" | "frozen" | "cancelled"
+
+export type MerchantCategory =
+  | "software"
+  | "advertising"
+  | "travel"
+  | "office_supplies"
+  | "contractors"
+
+export interface CardEvent {
+  type: "issued" | "frozen" | "unfrozen" | "cancelled"
+  /** ISO 8601, always UTC. */
+  at: string
+}
+
+/**
+ * A virtual card. The full number is never a field: only the last four and an
+ * opaque reference are kept after the creation response.
+ */
+export interface Card {
+  id: string
+  nickname: string
+  merchantId: string
+  /** Integer minor units. Never a float. */
+  spendLimit: number
+  /** Integer minor units spent so far, same currency as the limit. */
+  spent: number
+  currency: Currency
+  category: MerchantCategory
+  status: CardStatus
+  last4: string
+  /** Opaque issuer reference. Not derived from the number. */
+  numberRef: string
+  /** ISO 8601, always UTC. */
+  createdAt: string
+  events: CardEvent[]
+}
+
+/** What list and detail payloads expose. No number, no reference. */
+export type PublicCard = Omit<Card, "numberRef">
+
 export interface PaymentFilters {
   status?: PaymentStatus | "all"
   merchantId?: string

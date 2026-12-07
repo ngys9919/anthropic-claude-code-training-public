@@ -1,6 +1,7 @@
+import { seedCards } from "./cardSeed"
 import { generate } from "./generate"
 import { merchants } from "./merchants"
-import { Dispute, Payment, Payout, Refund } from "./types"
+import { Card, Dispute, Payment, Payout, Refund } from "./types"
 
 /**
  * In-memory store.
@@ -19,6 +20,9 @@ interface Store {
   refunds: Refund[]
   disputes: Dispute[]
   payouts: Payout[]
+  cards: Card[]
+  /** Idempotency key → card id, so a double submit cannot issue twice. */
+  cardIdempotency: Map<string, string>
 }
 
 declare global {
@@ -28,10 +32,27 @@ declare global {
 
 function createStore(): Store {
   const { payments, refunds, disputes, payouts } = generate()
-  return { merchants, payments, refunds, disputes, payouts }
+  return {
+    merchants,
+    payments,
+    refunds,
+    disputes,
+    payouts,
+    cards: seedCards(),
+    cardIdempotency: new Map(),
+  }
 }
 
-export const store: Store = globalThis.__northwindStore ?? createStore()
+const existing = globalThis.__northwindStore
+
+// A dev server that was already running before cards existed holds a store
+// without them; give it the card collections rather than a fresh store.
+if (existing && !existing.cards) {
+  existing.cards = seedCards()
+  existing.cardIdempotency = new Map()
+}
+
+export const store: Store = existing ?? createStore()
 
 if (process.env.NODE_ENV !== "production") {
   globalThis.__northwindStore = store
