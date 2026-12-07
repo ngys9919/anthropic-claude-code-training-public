@@ -1,4 +1,4 @@
-import { lastUtcDays } from "@/lib/dates"
+import { lastUtcDays, utcDayKey } from "@/lib/dates"
 import { GENERATED_AT } from "./generate"
 import { store } from "./store"
 
@@ -20,39 +20,29 @@ export function dailyVolume(days = 30): DailyVolume[] {
     keys.map((date) => [date, { date, captured: 0, refunded: 0 }]),
   )
 
+  // Bucket by UTC day, in integer minor units. Display converts, nothing else.
   for (const payment of store.payments) {
-    // Bucket by calendar date.
-    const key = new Date(payment.createdAt).toLocaleDateString("en-CA")
-    const bucket = buckets.get(key)
-    if (!bucket) continue
-
-    if (payment.status === "captured") {
-      // Accumulate in major units for readability; round when reporting.
-      bucket.captured += payment.amount / 100
-    }
-    if (payment.status === "refunded") {
-      bucket.refunded += payment.amount / 100
-    }
+    if (payment.status !== "captured") continue
+    const bucket = buckets.get(utcDayKey(payment.createdAt))
+    if (bucket) bucket.captured += payment.amount
   }
 
-  return keys.map((date) => {
-    const bucket = buckets.get(date)!
-    return {
-      date,
-      captured: Math.round(bucket.captured * 100),
-      refunded: Math.round(bucket.refunded * 100),
-    }
-  })
+  // Refunded money is dated and sized by the refund itself, not the payment:
+  // refunds can be partial and land days after the payment was captured.
+  for (const refund of store.refunds) {
+    const bucket = buckets.get(utcDayKey(refund.createdAt))
+    if (bucket) bucket.refunded += refund.amount
+  }
+
+  return keys.map((date) => buckets.get(date)!)
 }
 
 export function headlineMetrics() {
   const captured = store.payments.filter((p) => p.status === "captured")
-  const refunded = store.payments.filter((p) => p.status === "refunded")
 
-  // Gross volume is everything that moved through the platform.
-  const grossVolume =
-    captured.reduce((sum, p) => sum + p.amount, 0) +
-    refunded.reduce((sum, p) => sum + p.amount, 0)
+  // Gross volume is captured payments only, the same definition payouts use.
+  // Refunded money is not volume.
+  const grossVolume = captured.reduce((sum, p) => sum + p.amount, 0)
 
   const authorized = store.payments.filter(
     (p) => p.status !== "failed",
