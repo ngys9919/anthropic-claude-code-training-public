@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest"
 import { Payment } from "@/data/types"
-import { EXPORT_COLUMNS, exportFilename, toCsv } from "./csv"
+import {
+  DEFAULT_EXPORT_COLUMNS,
+  EXPORT_COLUMNS,
+  exportFilename,
+  parseColumns,
+  toCsv,
+} from "./csv"
 
 /**
  * The export is the file ops hands to a merchant, so a broken cell is a
@@ -76,10 +82,51 @@ describe("toCsv", () => {
   })
 })
 
+describe("column selection (NWP-101)", () => {
+  it("exports a subset of columns in the order requested", () => {
+    const columns = parseColumns("amount,id,currency")
+    expect(columns).toEqual(["amount", "id", "currency"])
+    expect(toCsv([payment], columns!)).toBe(
+      ["amount,id,currency", "$250.00,pay_0001,USD"].join("\n"),
+    )
+  })
+
+  it("drops a repeated column but keeps the first position", () => {
+    expect(parseColumns("id, amount ,id")).toEqual(["id", "amount"])
+  })
+
+  it("leaves the card last four out by default", () => {
+    const columns = parseColumns(null)
+    expect(columns).toEqual([...DEFAULT_EXPORT_COLUMNS])
+    expect(columns).not.toContain("last4")
+
+    const [header, row] = toCsv([payment], columns!).split("\n")
+    expect(header.split(",")).not.toContain("last4")
+    expect(row).not.toContain("4242")
+  })
+
+  it("rejects an empty selection rather than producing an empty file", () => {
+    expect(parseColumns("")).toBeNull()
+    expect(parseColumns(" , ,")).toBeNull()
+    expect(() => toCsv([payment], [])).toThrow()
+  })
+
+  it("rejects the whole request if any column is not on the allowlist", () => {
+    expect(parseColumns("id,password")).toBeNull()
+    expect(parseColumns("id;DROP TABLE payments")).toBeNull()
+  })
+})
+
 describe("exportFilename", () => {
   it("stamps the UTC date, so two exports on the same day collide by design", () => {
     expect(exportFilename(new Date("2026-03-14T23:00:00.000Z"))).toBe(
       "payments-2026-03-14.csv",
+    )
+  })
+
+  it("names the scope ahead of the date", () => {
+    expect(exportFilename(new Date("2026-03-14T23:00:00.000Z"), "disputed")).toBe(
+      "payments-disputed-2026-03-14.csv",
     )
   })
 })
